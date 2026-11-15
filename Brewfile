@@ -1,6 +1,8 @@
 tap "floatpane/matcha"
 tap "teamookla/speedtest"
 
+# AI pair programming in your terminal
+brew "aider"
 # Download manager with resuming and segmented downloads (aria2c)
 brew "aria2"
 # Code searching, linting, rewriting

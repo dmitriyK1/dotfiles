@@ -41,7 +41,7 @@ notifications: true
 
 yes-always: true
 
-# Обновления aider только через uv (uv tool upgrade aider-chat); иначе yes-always сам запустил бы pip install
+# Обновления aider только через brew (brew upgrade aider); иначе yes-always сам запустил бы pip install
 check-update: false
 
 # Не скачивать URL из сообщений автоматически (и не ставить Playwright); страницу добавлять через /web <url>
