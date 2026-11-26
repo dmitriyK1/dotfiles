@@ -8,6 +8,11 @@
   More specific project guidance overrides these defaults.
 - Investigate the root cause and make the smallest robust fix. Keep changes
   focused on the requested task and preserve existing user changes.
+- When scope changes, including through review feedback, trace all consumers of
+  the affected rule or setting and compare how they obtain and interpret it.
+  Reassess the existing abstraction and align affected callers on a consistent
+  approach. Include this check in the final diff review, keeping changes within
+  the current task.
 - Carry authorized work through inspection, implementation, and verification
   without asking for confirmation on routine, reversible intermediate steps.
   Ask when a missing decision materially affects scope or the next action
