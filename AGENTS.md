@@ -22,9 +22,10 @@ used on both personal and enterprise managed Macs.
 - Native installers for laptop-specific tools go in the optional unmanaged
   `~/.config/homebrew/install.local.sh`, run after both Brewfiles. Its contents
   are also hashed for change detection; keep it non-interactive and repeatable.
-- Intel setup requires MacPorts to be installed manually. MacPorts operations
-  use `sudo -n`; authenticate beforehand. Keep npm globals in `~/.local` on Intel
-  and leave MacPorts-owned npm updates to `port upgrade`.
+- Intel setup requires MacPorts to be installed manually. The full updater
+  authenticates with `sudo -v` before using `sudo -n` for MacPorts operations.
+  Authenticate before a direct `chezmoi apply`. Keep npm globals in `~/.local`
+  on Intel and leave MacPorts-owned npm updates to `port upgrade`.
 - Gate optional-tool instructions on tool availability. After installing a new
   tool, rerun `chezmoi apply` to refresh instructions rendered before installation.
 - Preserve `before`/`after` script phases and numeric ordering within them.

@@ -23,9 +23,11 @@ The first apply installs the ports in `Macportsfile`. Port names were checked
 against the [official index](https://ports.macports.org/) in November 2026.
 Some ports may compile from source; an installation failure remains an error
 and can be retried with another apply. Authenticate with `sudo -v` immediately
-before `chezmoi apply` or `update.fish`: MacPorts steps use `sudo -n` and fail
-without prompting when authorization is unavailable or expires. Update steps
-still attempt the remaining work and report failures in the summary.
+before a direct `chezmoi apply`. Full MacPorts `update.fish` runs `sudo -v`
+itself and prompts when needed; `--local` does not request authentication.
+Subsequent MacPorts steps use `sudo -n` and fail without prompting if
+authorization is unavailable or expires. Update steps still attempt the
+remaining work and report failures in the summary.
 
 MacPorts owns Node and npm. Global npm tools use `~/.local` on Intel, without
 sudo; `nig` and `nug` use that same prefix and the MacPorts Node even with nvm

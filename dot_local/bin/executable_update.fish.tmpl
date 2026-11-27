@@ -94,13 +94,13 @@ begin
     echo "Full update log: $run_log"
     echo "Readable update log: $clean_log"
     colorize_text '>>> start updating ...'
-    # sudo --validate
 
     if not set -q _flag_local
         set -lx PATH "$HOME/.local/bin" "{{ includeTemplate "package-prefix" . }}/bin" "{{ includeTemplate "package-prefix" . }}/sbin" $PATH
         # First, so later steps use freshly updated tools.
 {{ if eq (includeTemplate "package-prefix" .) "/opt/local" }}
-        colorize_text '>>> updating MacPorts (run sudo -v first)'
+        colorize_text '>>> updating MacPorts'
+        update_step 'sudo authentication' sudo -v
         update_step 'port selfupdate' sudo -n /opt/local/bin/port -N selfupdate
         update_step 'port upgrade outdated' sudo -n /opt/local/bin/port -N upgrade outdated
 {{ else }}

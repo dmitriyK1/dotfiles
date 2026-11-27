@@ -101,15 +101,19 @@ exit 0
         npm = self.bin / "npm"
         npm.write_text(f'#!/bin/sh\nexec {shlex.quote(str(self.stub))} npm "$@"\n')
         npm.chmod(0o700)
-        if arch == "amd64":
-            sudo = self.bin / "sudo"
-            sudo.write_text('''#!/bin/sh
+        sudo = self.bin / "sudo"
+        sudo.write_text('''#!/bin/sh
+if [ "$1" = -v ]; then
+    printf 'sudo -v\n' >> "$TEST_CALLS"
+    exit "${TEST_SUDO_STATUS:-0}"
+fi
 [ "$1" = -n ] || exit 7
 if [ "${TEST_SUDO_STATUS:-0}" != 0 ]; then exit "$TEST_SUDO_STATUS"; fi
 shift
 exec "$@"
 ''')
-            sudo.chmod(0o700)
+        sudo.chmod(0o700)
+        if arch == "amd64":
             if port_present:
                 port = self.bin / "port"
                 port.write_text(f'#!/bin/sh\nexec {shlex.quote(str(self.stub))} port "$@"\n')
@@ -130,6 +134,9 @@ exec "$@"
         result = self.run_update(arch="amd64")
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls.read_text()
+        self.assertEqual(calls.count("sudo -v\n"), 1)
+        self.assertLess(calls.index("sudo -v\n"), calls.index("port -N selfupdate"))
+        self.assertIn("sudo authentication: OK", result.stdout)
         self.assertIn("port -N selfupdate\nport -N upgrade outdated", calls.replace("prefix=\n", ""))
         self.assertNotIn("brew ", calls)
         self.assertNotIn("npm install -g npm@latest", calls)
@@ -157,6 +164,8 @@ exec "$@"
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn("port selfupdate: FAILED", result.stdout)
                 self.assertIn("port upgrade outdated: FAILED", result.stdout)
+                if denied:
+                    self.assertIn("sudo authentication: FAILED (exit 1)", result.stdout)
                 self.assertIn("Apple updates: OK", result.stdout)
                 self.assertNotIn("brew ", self.calls.read_text())
 
