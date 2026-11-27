@@ -9,6 +9,7 @@ import time
 import unittest
 
 from test_reliability import FISH, FishTest, ROOT
+from template_helpers import render_template
 
 FUNCTIONS = ROOT / "private_dot_config/private_fish/dot_fish_functions"
 GIT = shutil.which("git")
@@ -194,7 +195,7 @@ awk -F '\t' -v ref="$TEST_REF" '$2 == ref {print; exit}' "$TEST_PICKER_INPUT"
 class InitCacheTests(FishTest):
     def setUp(self):
         super().setUp()
-        config = (ROOT / "private_dot_config/private_fish/config.fish").read_text()
+        config = render_template("private_dot_config/private_fish/config.fish.tmpl", env=self.env)
         self.helper = config[
             config.index("    function __cached_init"):
             config.index("    # fzf before atuin")
@@ -228,6 +229,31 @@ printf 'function mock_init; echo ready; end\n'
         self.assertEqual(result.returncode, 7, result.stderr)
         self.assertEqual(result.stdout, "")
         self.assertEqual(self.cache.read_bytes(), previous)
+        self.assertEqual(list(self.cache.parent.glob("init-mock-init.fish.*")), [])
+
+    def test_binary_replaced_at_same_path_invalidates_cache(self):
+        self.assertEqual(self.run_fish(self.call).returncode, 0)
+        previous = self.cache.read_bytes()
+        replacement = self.bin / "replacement"
+        replacement.write_text("#!/bin/sh\nprintf 'function mock_init; echo upgraded; end\\n'\n")
+        replacement.chmod(0o700)
+        replacement.replace(self.generator)
+        result = self.run_fish(self.call)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotEqual(self.cache.read_bytes(), previous)
+        result = self.run_fish(f"source {shlex.quote(str(self.cache))}; mock_init")
+        self.assertEqual(result.stdout, "upgraded\n")
+
+    def test_concurrent_generators_publish_complete_cache(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.run_fish(self.call), range(2)))
+        for result in results:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(Path(result.stdout.strip()), self.cache)
+        result = self.run_fish(f"source {shlex.quote(str(self.cache))}; mock_init")
+        self.assertEqual(result.stdout, "ready\n")
         self.assertEqual(list(self.cache.parent.glob("init-mock-init.fish.*")), [])
 
     def test_readers_see_previous_complete_cache_during_write(self):

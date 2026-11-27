@@ -18,8 +18,14 @@ abbr -a ni "npm i"
 abbr -a nib "npm install; and npm run build"
 abbr -a nis "npm install; and npm start"
 abbr -a nit "npm it"
-abbr -a nig "/opt/homebrew/bin/npm i -g" # always brew node, whatever nvm version is active
-abbr -a nug "/opt/homebrew/bin/npm uninstall -g"
+# Keep global tools on the package manager's Node even when nvm is active.
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+abbr -a nig 'env NPM_CONFIG_PREFIX="$HOME/.local" PATH="/opt/local/bin:$PATH" /opt/local/bin/npm i -g'
+abbr -a nug 'env NPM_CONFIG_PREFIX="$HOME/.local" PATH="/opt/local/bin:$PATH" /opt/local/bin/npm uninstall -g'
+{{ else -}}
+abbr -a nig 'env PATH="/opt/homebrew/bin:$PATH" /opt/homebrew/bin/npm i -g'
+abbr -a nug 'env PATH="/opt/homebrew/bin:$PATH" /opt/homebrew/bin/npm uninstall -g'
+{{ end -}}
 abbr -a nid "npm i -D"
 abbr -a nu "npm uninstall"
 abbr -a nud "npm uninstall -D"

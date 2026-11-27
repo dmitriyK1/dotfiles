@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 from test_reliability import ROOT
+from template_helpers import render_template
 
 GIT = shutil.which("git")
 
@@ -20,10 +21,12 @@ class GitBaseTests(unittest.TestCase):
         home = Path(temp.name)
         (home / ".local/libexec").mkdir(parents=True)
         shutil.copyfile(ROOT / "dot_local/libexec/git-base.sh", home / ".local/libexec/git-base.sh")
+        gitconfig = home / ".gitconfig"
+        gitconfig.write_text(render_template("dot_gitconfig.tmpl"))
         self.repo = home / "repo"
         (self.repo / "sub").mkdir(parents=True)
         self.env = dict(
-            os.environ, HOME=str(home), GIT_CONFIG_GLOBAL=str(ROOT / "dot_gitconfig"),
+            os.environ, HOME=str(home), GIT_CONFIG_GLOBAL=str(gitconfig),
             GIT_CONFIG_NOSYSTEM="1", GIT_PAGER="cat",
             GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false",
             GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",

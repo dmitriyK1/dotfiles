@@ -7,7 +7,7 @@
 
 # macOS otherwise consumes Ctrl-O as the terminal's discard character.
 if [ ! -t 0 ]; then
-    exec /opt/homebrew/bin/neomutt "$@"
+    exec "{{ includeTemplate "package-prefix" . }}/bin/neomutt" "$@"
 fi
 
 neomutt_tty_state=$(/bin/stty -g) || exit "$?"
@@ -20,4 +20,4 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 /bin/stty discard undef -flusho || exit "$?"
-/opt/homebrew/bin/neomutt "$@"
+"{{ includeTemplate "package-prefix" . }}/bin/neomutt" "$@"

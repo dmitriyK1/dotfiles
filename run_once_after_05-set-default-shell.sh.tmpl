@@ -1,8 +1,8 @@
 #!/bin/bash
-# Make Homebrew's fish the login shell; each step is skipped when already in place.
+# Make the selected package manager's fish the login shell; skip completed steps.
 set -euo pipefail
 
-fish=/opt/homebrew/bin/fish
+fish={{ includeTemplate "package-prefix" . }}/bin/fish
 # installed by run_onchange_before_10-install-packages.sh; failing here lets run_once retry next apply
 if [ ! -x "$fish" ]; then
   echo "fish not found at $fish" >&2

@@ -1,5 +1,5 @@
 # nano 9 settings (from the old configs/.nanorc); see man nanorc
-# syntax highlighting comes from Homebrew's /opt/homebrew/etc/nanorc
+# syntax highlighting comes from the package manager's system nanorc
 set autoindent
 set cutfromcursor
 set softwrap

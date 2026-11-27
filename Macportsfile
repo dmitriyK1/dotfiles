@@ -1,0 +1,59 @@
+# Intel macOS equivalents of Brewfile; one port per line, no inline comments.
+# Missing tools and GUI apps are listed in RESTORE.md.
+aria2
+ast-grep
+atuin
+# AWS CLI v2 (the unversioned aws command is enabled with port select).
+py314-awscli2
+bat
+btop
+chezmoi
+cmus
+coreutils
+difftastic
+duf
+eza
+fd
+fish
+# Fisher is bootstrapped by the fish plugin installer.
+fzf
+gh
+git
+git-delta
+gitui
+gnupg2
+glab
+gron
+ImageMagick7
+jq
+kitty
+lazygit
+legit
+mtr
+nano
+ncdu
+neomutt
+neovim
+# npm is separate from Node in MacPorts. pnpm is installed via npm to use this Node.
+nodejs24
+npm12
+python314
+py314-Pillow
+prettyping
+procs
+ripgrep
+sd
+shellcheck
+superfile
+tig
+tokei
+tree
+urlscan
+uv
+watch
+w3m
+wget
+yazi
+yq
+yt-dlp
+zoxide

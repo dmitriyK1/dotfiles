@@ -1,8 +1,6 @@
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 export LESSOPEN='|bat --color=always --style=plain --paging=never %s'
-#export SHELL=/usr/local/bin/fish
-#export SHELL=/opt/homebrew/bin/fish
 
 # set --export NODE_ENV development
 
@@ -35,10 +33,9 @@ fish_add_path --path --move \
     $HOME/.cargo/bin \
     $HOME/.yarn/bin \
     $HOME/.nimble/bin \
-    /opt/local/bin \
     $HOME/.local/bin \
-    /opt/homebrew/bin \
-    /opt/homebrew/sbin \
+    {{ includeTemplate "package-prefix" . }}/bin \
+    {{ includeTemplate "package-prefix" . }}/sbin \
     /usr/local/bin \
     /usr/local/sbin
 
@@ -80,7 +77,9 @@ set -gx PIPENV_VENV_IN_PROJECT 1 # to create .venv in a project dir
 # requires https://github.com/rkitover/vimpager#install
 # set --export PAGER vimpager
 
+{{ if eq (includeTemplate "package-prefix" .) "/opt/homebrew" -}}
 set --export HOMEBREW_PREFIX /opt/homebrew
+{{ end -}}
 
 # Load machine-specific variables if the file exists
 if test -f ~/.config/fish/.fish_variables.local

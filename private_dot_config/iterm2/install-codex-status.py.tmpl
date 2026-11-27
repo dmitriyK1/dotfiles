@@ -93,7 +93,7 @@ def build_plan(home):
         profile = {'Guid': 'CODEX-ITERM2-DEFAULT-0001', 'Name': 'Codex',
                    'Dynamic Profile Parent Name': 'Default', 'Tags': ['ai', 'codex', 'local-hooks'],
                    'Custom Command': 'Yes', 'Custom Directory': 'Recycle',
-                   'Command': '/opt/homebrew/bin/fish -lic ' + shlex.quote('/bin/sh ' + shlex.quote(str(launcher)))}
+                   'Command': '{{ includeTemplate "package-prefix" . }}/bin/fish -lic ' + shlex.quote('/bin/sh ' + shlex.quote(str(launcher)))}
         plan[profiles] = json.dumps({'Profiles': [profile]}, indent=2) + '\n'
     else:
         data = read_json(profiles, {})
@@ -101,7 +101,7 @@ def build_plan(home):
             if profile.get('Guid') in OWNED_GUIDS:
                 # Preserve appearance and identity; detach only the launcher.
                 command = '/bin/sh ' + shlex.quote(str(launcher))
-                profile['Command'] = '/opt/homebrew/bin/fish -lic ' + shlex.quote(command)
+                profile['Command'] = '{{ includeTemplate "package-prefix" . }}/bin/fish -lic ' + shlex.quote(command)
                 profile['Tags'] = [t for t in profile.get('Tags', []) if t != 'iterm2-status']
                 if 'local-hooks' not in profile['Tags']:
                     profile['Tags'].append('local-hooks')

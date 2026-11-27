@@ -1,8 +1,8 @@
 # Repository instructions
 
-This is a chezmoi source repository for macOS dotfiles, primarily using fish
-and Homebrew at `/opt/homebrew`. It is used on both personal and enterprise
-managed Macs.
+This is a chezmoi source repository for macOS dotfiles using fish, Homebrew at
+`/opt/homebrew` on Apple Silicon, and MacPorts at `/opt/local` on Intel. It is
+used on both personal and enterprise managed Macs.
 
 ## Source layout and chezmoi
 
@@ -13,13 +13,18 @@ managed Macs.
   permissions, `executable_` marks executable files, and `.tmpl` files are Go
   templates.
 - Keep repository-only files in `.chezmoiignore`, including this file, tests,
-  and `Brewfile`. `Brewfile` is read directly from the source directory.
-- Keep packages needed on every Mac in `Brewfile`. Laptop-specific extras go in
-  the unmanaged `~/.config/homebrew/Brewfile.local`; the package installer reads
+  `Brewfile`, and `Macportsfile`. Package lists are read from the source directory.
+- Use `.chezmoitemplates/package-prefix` for architecture-specific native paths.
+  Keep shared packages in `Brewfile` and available Intel equivalents in
+  `Macportsfile`; document gaps in `RESTORE.md`. Laptop-specific Homebrew extras
+  go in the unmanaged `~/.config/homebrew/Brewfile.local`; the package installer reads
   both and hashes both for change detection. Preserve this local file.
 - Native installers for laptop-specific tools go in the optional unmanaged
   `~/.config/homebrew/install.local.sh`, run after both Brewfiles. Its contents
   are also hashed for change detection; keep it non-interactive and repeatable.
+- Intel setup requires MacPorts to be installed manually. MacPorts operations
+  use `sudo -n`; authenticate beforehand. Keep npm globals in `~/.local` on Intel
+  and leave MacPorts-owned npm updates to `port upgrade`.
 - Gate optional-tool instructions on tool availability. After installing a new
   tool, rerun `chezmoi apply` to refresh instructions rendered before installation.
 - Preserve `before`/`after` script phases and numeric ordering within them.
@@ -40,7 +45,7 @@ managed Macs.
   exit successfully. Enterprise restrictions must not block chezmoi here.
 - Installation failures must remain visible and return a nonzero status so
   chezmoi can retry. Do not extend preference error handling to installers.
-- `dot_local/bin/executable_update.fish` attempts all update steps, reports
+- `dot_local/bin/executable_update.fish.tmpl` attempts all update steps, reports
   each result, and returns failure if a required step fails. Preserve this
   behavior and check pipeline statuses when parsing command output.
 - Keep credentials, tokens, and machine-specific secrets out of tracked files.
@@ -52,7 +57,8 @@ managed Macs.
   before checking their shell syntax.
 - For behavior changes, use relevant tests under `tests/`. The full offline
   suite is `python3 -B -m unittest discover -s tests -v`; fish tests require
-  fish, and some tests also require Git or ripgrep. Report skipped checks.
+  fish, and some tests also require Git or ripgrep. Template checks require
+  chezmoi and ShellCheck. Report skipped checks.
 - Use temporary homes and command stubs for verification that would otherwise
   install packages, restart services, or change preferences. Existing tests
   follow this pattern.

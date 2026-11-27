@@ -1,24 +1,22 @@
 """Shared zoxide fuzzy fallback checks against a temporary native database."""
 
-import importlib.util
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from test_reliability import FISH, ROOT
+from test_reliability import FISH
+from template_helpers import render_template, template_module
 
-HELPER = ROOT / "dot_local/libexec/zoxide-fuzzy.py"
-NATIVE = Path("/opt/homebrew/bin/zoxide")
-spec = importlib.util.spec_from_file_location("zoxide_fuzzy", HELPER)
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
+HELPER = "dot_local/libexec/zoxide-fuzzy.py.tmpl"
+NATIVE = Path("/opt/homebrew/bin/zoxide" if os.uname().machine == "arm64" else "/opt/local/bin/zoxide")
+ARCH = "arm64" if os.uname().machine == "arm64" else "amd64"
+module = template_module("zoxide_fuzzy", HELPER, ARCH)
 
 
-@unittest.skipUnless(NATIVE.is_file(), "Homebrew zoxide is required")
+@unittest.skipUnless(NATIVE.is_file(), "native zoxide is required")
 class ZoxideTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="chezmoi-zoxide-")
@@ -28,9 +26,9 @@ class ZoxideTests(unittest.TestCase):
         self.bin.mkdir(parents=True)
         libexec = self.home / ".local/libexec"
         libexec.mkdir()
-        shutil.copyfile(HELPER, libexec / "zoxide-fuzzy.py")
+        (libexec / "zoxide-fuzzy.py").write_text(render_template(HELPER, ARCH))
         wrapper = self.bin / "zoxide"
-        shutil.copyfile(ROOT / "dot_local/bin/executable_zoxide", wrapper)
+        wrapper.write_text(render_template("dot_local/bin/executable_zoxide.tmpl", ARCH))
         wrapper.chmod(0o700)
         self.env = dict(os.environ, HOME=str(self.home),
                         _ZO_DATA_DIR=str(self.home / "zoxide-data"),

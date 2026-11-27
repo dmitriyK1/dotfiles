@@ -1,13 +1,20 @@
 """Fish prompt bootstrap checks, with no downloads or live home changes."""
 
 import subprocess
+import shlex
 
-from test_reliability import FishTest, ROOT
+from test_reliability import FISH, FishTest
+from template_helpers import render_template
 
 
 class FishPromptInstallTests(FishTest):
     def setUp(self):
         super().setUp()
+        # The host's fish may have a Homebrew-provided Fisher autoload directory.
+        (self.bin / "fish").write_text(
+            f'#!/bin/sh\nexec {shlex.quote(FISH)} --init-command '
+            "'set -g fish_function_path \"$HOME/.config/fish/functions\" $__fish_data_dir/functions' \"$@\"\n"
+        )
         self.calls = self.home / "prompt-calls"
         self.env.update(
             TEST_CALLS=str(self.calls), TEST_INSTALL_STATUS="0",
@@ -36,16 +43,68 @@ end
         self.loader.parent.mkdir()
         self.loader.write_text("# Old theme loader\n")
         self.script = self.home / "install-prompt.sh"
-        template = (ROOT / "run_onchange_after_20-install-fish-plugins.sh.tmpl").read_text()
-        # The only template expression is a comment containing the plugin hash.
-        template = template.replace(
-            'eval "$(/opt/homebrew/bin/brew shellenv)"', ": # Homebrew stub",
-        )
+        template = render_template("run_onchange_after_20-install-fish-plugins.sh.tmpl", env=self.env)
+        template = template.replace("/opt/homebrew", str(self.home))
         self.script.write_text(template)
+
+    def use_macports(self):
+        self.script.write_text(render_template(
+            "run_onchange_after_20-install-fish-plugins.sh.tmpl", "amd64", self.env,
+        ).replace("/opt/local", str(self.home)))
+        plugins = self.home / ".config/fish/fish_plugins"
+        plugins.write_text(render_template("private_dot_config/private_fish/fish_plugins.tmpl", "amd64"))
+
+    def test_macports_updates_existing_fisher_without_downloading(self):
+        self.use_macports()
+        curl = self.bin / "curl"
+        curl.write_text("#!/bin/sh\nexit 8\n")
+        curl.chmod(0o700)
+        result = self.install()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.calls.read_text().splitlines(), ["fisher", "tide"])
+
+    def test_macports_bootstraps_fisher_without_losing_the_plugin_list(self):
+        self.use_macports()
+        fisher = self.home / ".config/fish/functions/fisher.fish"
+        downloaded = self.home / "downloaded-fisher.fish"
+        downloaded.write_text(fisher.read_text().replace("    # Tide's", '''    if not contains -- jorgebucaran/fisher (cat ~/.config/fish/fish_plugins)
+        exit 8
+    end
+    if not contains -- IlanCosman/tide@v6 (cat ~/.config/fish/fish_plugins)
+        exit 8
+    end
+    cp $TEST_DOWNLOADED_FISHER ~/.config/fish/functions/fisher.fish
+    # Tide's'''))
+        self.env["TEST_DOWNLOADED_FISHER"] = str(downloaded)
+        fisher.unlink()
+        curl = self.bin / "curl"
+        curl.write_text('''#!/bin/sh
+cp "$TEST_DOWNLOADED_FISHER" "$4"
+''')
+        curl.chmod(0o700)
+        plugins = self.home / ".config/fish/fish_plugins"
+        original = plugins.read_bytes()
+        for _ in range(2):
+            result = self.install()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(plugins.read_bytes(), original)
+        self.assertTrue(fisher.exists())
+        self.assertEqual(self.calls.read_text().splitlines(), ["fisher", "tide"] * 2)
+
+    def test_failed_fisher_download_keeps_old_prompt_and_propagates(self):
+        self.use_macports()
+        (self.home / ".config/fish/functions/fisher.fish").unlink()
+        curl = self.bin / "curl"
+        curl.write_text("#!/bin/sh\nprintf 'partial download' > \"$4\"\nexit 6\n")
+        curl.chmod(0o700)
+        result = self.install()
+        self.assertEqual(result.returncode, 6, result.stderr)
+        self.assertFalse(self.calls.exists())
+        self.assertTrue(self.loader.exists())
 
     def install(self):
         return subprocess.run(
-            ["/bin/bash", str(self.script)], env=self.env,
+            ["/bin/bash", str(self.script)], env=self.env, cwd=self.home,
             capture_output=True, text=True, timeout=15,
         )
 

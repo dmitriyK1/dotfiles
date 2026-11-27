@@ -1,4 +1,3 @@
-import importlib.util
 import io
 import json
 import os
@@ -9,12 +8,25 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location('installer', Path(__file__).resolve().parents[1] / 'private_dot_config/iterm2/install-codex-status.py')
-installer = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(installer)
+from template_helpers import template_module
+
+installer = template_module('installer', 'private_dot_config/iterm2/install-codex-status.py.tmpl')
 
 
 class MigrationTests(unittest.TestCase):
+    def test_intel_profile_uses_macports_fish(self):
+        intel = template_module('intel_installer', 'private_dot_config/iterm2/install-codex-status.py.tmpl', 'amd64')
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            scripts = home / '.config/iterm2'
+            scripts.mkdir(parents=True)
+            for name in ('codex-status.py', 'codex-launch.sh'):
+                (scripts / name).write_text('placeholder')
+            plan = intel.build_plan(home)
+            profile_path = home / 'Library/Application Support/iTerm2/DynamicProfiles/codex-profiles.json'
+            command = json.loads(plan[profile_path])['Profiles'][0]['Command']
+            self.assertTrue(command.startswith('/opt/local/bin/fish -lic '), command)
+
     def fixture(self, home):
         for folder in ['.config/iterm2', '.codex', '.agents/plugins',
                        'Library/Application Support/iTerm2/DynamicProfiles', '.config/codex-iterm2-status']:

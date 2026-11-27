@@ -6,9 +6,10 @@ import shutil
 import unittest
 
 from test_reliability import FishTest, ROOT
+from template_helpers import render_template
 
 FUNCTIONS = ROOT / "private_dot_config/private_fish/dot_fish_functions"
-ALIASES = ROOT / "private_dot_config/private_fish/dot_fish_aliases"
+ALIASES = "private_dot_config/private_fish/dot_fish_aliases.tmpl"
 SLEEP_FUNCTION = ROOT / "private_dot_config/private_fish/functions/toggle-sleep.fish"
 RG = shutil.which("rg")
 
@@ -22,7 +23,8 @@ class RuntimeDirectoryTests(FishTest):
         self.env["TMPDIR"] = str(self.runtime)
 
     def load(self):
-        variables = ROOT / "private_dot_config/private_fish/dot_fish_variables"
+        variables = self.home / "variables.fish"
+        variables.write_text(render_template("private_dot_config/private_fish/dot_fish_variables.tmpl", env=self.env))
         return self.run_fish(
             f"source {shlex.quote(str(variables))}\n"
             "command printenv XDG_RUNTIME_DIR"
@@ -318,7 +320,7 @@ if [ "$tool $*" = 'git branch' ]; then printf '* main\n'; fi
             (self.bin / name).symlink_to(stub)
 
     def run_chain(self, name):
-        prelude = f"source {shlex.quote(str(ALIASES))}\n"
+        prelude = render_template(ALIASES, env=self.env) + "\n"
         if name in ["glr", "gdr"]:
             return self.run_fish(prelude + name)
         definition = self.run_fish(prelude + "abbr --show")

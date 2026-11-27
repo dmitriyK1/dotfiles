@@ -1,12 +1,27 @@
 #!/bin/bash
 # Install fisher plugins, including Tide; re-runs when the plugin list changes.
-# fish_plugins hash: {{ include "private_dot_config/private_fish/fish_plugins" | sha256sum }}
+# fish_plugins hash: {{ includeTemplate "private_dot_config/private_fish/fish_plugins.tmpl" . | sha256sum }}
 set -euo pipefail
 
-eval "$(/opt/homebrew/bin/brew shellenv)"
+export PATH="{{ includeTemplate "package-prefix" . }}/bin:{{ includeTemplate "package-prefix" . }}/sbin:$PATH"
 
-# fisher itself comes from Homebrew; this installs the plugins listed in ~/.config/fish/fish_plugins
-fish -c 'fisher update'
+# MacPorts has no Fisher port. Download completely before sourcing so curl failures propagate.
+fisher_tmp=""
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+if ! fish -c 'functions -q fisher'; then
+  fisher_tmp="$(mktemp)"
+  trap 'rm -f "$fisher_tmp"' EXIT
+  curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish -o "$fisher_tmp"
+fi
+{{ end -}}
+# Install the plugins listed in ~/.config/fish/fish_plugins.
+# shellcheck disable=SC2016 # Expanded by fish, not Bash.
+fish -c '
+  if test -n "$argv[1]"
+    source "$argv[1]"; or exit $status
+  end
+  fisher update
+' "$fisher_tmp"
 
 # Tide's fish_prompt exits non-interactive fish when Fisher sources it. Configure
 # it in a separate process, clearing global overrides in that process so the

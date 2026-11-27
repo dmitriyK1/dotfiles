@@ -1,7 +1,7 @@
 """Offline checks: python3 -B -m unittest discover -s tests -v.
 
 Each fish process uses a temporary HOME and mocked update commands, including
-the two absolute executable paths in the update script.
+the selected package manager's absolute paths and Apple's software updater.
 """
 
 import os
@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+
+from template_helpers import render_template
 
 ROOT = Path(__file__).resolve().parents[1]
 FISH = shutil.which("fish")
@@ -80,7 +82,7 @@ exit 0
 """)
         self.stub.chmod(0o700)
 
-    def run_update(self, optional=False, args=()):
+    def run_update(self, optional=False, args=(), arch="arm64", port_present=True):
         names = [
             "brew", "chezmoi", "atuin", "nvim", "fisher",
             "fish_update_completions", "cut",
@@ -91,17 +93,78 @@ exit 0
             f"function {name}; command {shlex.quote(str(self.stub))} {name} $argv; end\n"
             for name in names
         )
-        for function, tool in [
-            ("__test_npm", "npm"), ("__test_softwareupdate", "softwareupdate"),
-        ]:
+        for function, tool in [("__test_softwareupdate", "softwareupdate")]:
             prelude += (
                 f"function {function}; command {shlex.quote(str(self.stub))} "
                 f"{tool} $argv; end\n"
             )
-        script = (ROOT / "dot_local/bin/executable_update.fish").read_text()
-        script = script.replace("/opt/homebrew/bin/npm", "__test_npm")
+        npm = self.bin / "npm"
+        npm.write_text(f'#!/bin/sh\nexec {shlex.quote(str(self.stub))} npm "$@"\n')
+        npm.chmod(0o700)
+        if arch == "amd64":
+            sudo = self.bin / "sudo"
+            sudo.write_text('''#!/bin/sh
+[ "$1" = -n ] || exit 7
+if [ "${TEST_SUDO_STATUS:-0}" != 0 ]; then exit "$TEST_SUDO_STATUS"; fi
+shift
+exec "$@"
+''')
+            sudo.chmod(0o700)
+            if port_present:
+                port = self.bin / "port"
+                port.write_text(f'#!/bin/sh\nexec {shlex.quote(str(self.stub))} port "$@"\n')
+                port.chmod(0o700)
+        script = render_template("dot_local/bin/executable_update.fish.tmpl", arch, self.env)
+        script = script.replace("/opt/homebrew", str(self.home)).replace("/opt/local", str(self.home))
         script = script.replace("/usr/sbin/softwareupdate", "__test_softwareupdate")
         return self.run_fish(prelude + script, args=args)
+
+    def test_macports_updates_and_npm_prefix_without_homebrew(self):
+        local_update = self.home / ".config/fish/update.local.fish"
+        local_update.parent.mkdir(parents=True)
+        local_update.write_text('echo "brew upgraded=$__update_brew_upgraded"\n')
+        self.set_outdated()
+        self.stub.write_text(self.stub.read_text().replace(
+            'tool=$1', 'printf "prefix=%s\\n" "${NPM_CONFIG_PREFIX-}" >> "$TEST_CALLS"\ntool=$1',
+        ))
+        result = self.run_update(arch="amd64")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text()
+        self.assertIn("port -N selfupdate\nport -N upgrade outdated", calls.replace("prefix=\n", ""))
+        self.assertNotIn("brew ", calls)
+        self.assertNotIn("npm install -g npm@latest", calls)
+        self.assertIn(f"prefix={self.home}/.local\nnpm outdated", calls)
+        self.assertIn(f"prefix={self.home}/.local\nnpm install -g pkg@2.0.0 @scope/pkg@3.0.0", calls)
+        self.assertIn("brew upgraded=0", result.stdout)
+        self.assertIn("npm self-update: SKIPPED (managed by MacPorts)", result.stdout)
+
+    def test_macports_failures_preserve_summary_and_later_updates(self):
+        for failure in ("port -N selfupdate", "port -N upgrade outdated"):
+            with self.subTest(failure=failure):
+                self.env["TEST_FAIL_COMMAND"] = failure
+                result = self.run_update(arch="amd64")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                label = "port selfupdate" if "selfupdate" in failure else "port upgrade outdated"
+                self.assertIn(f"{label}: FAILED (exit 9)", result.stdout)
+                self.assertIn("Apple updates: OK", result.stdout)
+
+    def test_macports_missing_or_sudo_denied_does_not_run_homebrew(self):
+        for denied in (False, True):
+            with self.subTest(denied=denied):
+                self.calls.unlink(missing_ok=True)
+                self.env["TEST_SUDO_STATUS"] = "1" if denied else "0"
+                result = self.run_update(arch="amd64", port_present=denied)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("port selfupdate: FAILED", result.stdout)
+                self.assertIn("port upgrade outdated: FAILED", result.stdout)
+                self.assertIn("Apple updates: OK", result.stdout)
+                self.assertNotIn("brew ", self.calls.read_text())
+
+    def test_macports_local_only_needs_no_sudo_or_package_manager(self):
+        result = self.run_update(arch="amd64", args=("--local",), port_present=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse(self.calls.exists())
+        self.assertIn("local updates: SKIPPED (not configured)", result.stdout)
 
     def set_outdated(self):
         self.env["TEST_NPM_STATUS"] = "1"
@@ -486,7 +549,7 @@ if test -f ~/.config/fish/.fish_aliases.local
 end
 """)
         # Exercise production code without starting unrelated integrations.
-        config = (ROOT / "private_dot_config/private_fish/config.fish").read_text()
+        config = render_template("private_dot_config/private_fish/config.fish.tmpl", env=self.env)
         self.block = config[
             config.index("    # defining aliases"):
             config.index("    [ -f $HOME/.config/fish/config.local.fish ]")

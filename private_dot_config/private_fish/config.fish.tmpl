@@ -88,14 +88,14 @@ if status --is-interactive
     test -e {$HOME}/.iterm2_shell_integration.fish; and source {$HOME}/.iterm2_shell_integration.fish
 
     # Print the path of a cached copy of a tool's generated init script, so it isn't regenerated
-    # on every start; rebuilt when the tool is upgraded (its resolved path changes) or the init
-    # command changes. Sourced by the caller so the script runs at top level, not in this function
+    # on every start; rebuilt when the binary or init command changes. MacPorts replaces
+    # binaries in place. Source in the caller so the script runs at top level.
     function __cached_init
         set -l bin (command -s $argv[1]); or return
-        set -l key "# "(path resolve $bin)" $argv"
-        # The zoxide wrapper delegates init; invalidate its cache on Homebrew upgrades too.
+        set -l key "# "(command stat -L -f '%N:%i:%m:%z' -- "$bin")" $argv"; or return
+        # The zoxide wrapper delegates init; invalidate its cache on native upgrades too.
         if test $argv[1] = zoxide
-            set key "$key native="(path resolve /opt/homebrew/bin/zoxide)
+            set key "$key native="(command stat -L -f '%N:%i:%m:%z' -- "{{ includeTemplate "package-prefix" . }}/bin/zoxide"); or return
         end
         set -l cache ~/.cache/fish/init-$argv[1].fish
         set -l first

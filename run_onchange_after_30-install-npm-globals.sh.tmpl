@@ -1,0 +1,20 @@
+#!/bin/bash
+# Install global npm packages with the package manager's Node, independently of nvm.
+set -euo pipefail
+
+export PATH="{{ includeTemplate "package-prefix" . }}/bin:$PATH"
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+# Keep npm-installed tools out of MacPorts-owned directories.
+export NPM_CONFIG_PREFIX="$HOME/.local"
+{{ end -}}
+
+packages=(
+  ntl
+  recursive-blame
+  github:ruyadorno/git-iadd # npm registry tarball is gone (404)
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+  pnpm # The MacPorts pnpm port depends on a conflicting Node version.
+{{ end -}}
+)
+# npm 12 refuses git specs by default (allow-git=none); root allows only the ones listed here
+npm install -g --allow-git=root "${packages[@]}"

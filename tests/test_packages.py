@@ -1,6 +1,7 @@
 """Offline package installation and optional-tool template checks."""
 
 import os
+import json
 from pathlib import Path
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ class PackageTests(unittest.TestCase):
         self.local = self.home / ".config/homebrew/Brewfile.local"
         self.local.parent.mkdir(parents=True)
         (self.source / "Brewfile").write_text('brew "shared"\n')
+        (self.source / "Macportsfile").write_text('# Tools\nfish\n\nchezmoi\nzoxide\n')
         shutil.copytree(ROOT / ".chezmoitemplates", self.source / ".chezmoitemplates")
         self.config = self.root / "config.toml"
         self.config.write_text("")
@@ -48,19 +50,21 @@ if [ "$file" = "$TEST_FAIL_BREWFILE" ]; then exit 9; fi
 ''')
         brew.chmod(0o700)
 
-    def render(self, path=INSTALLER):
+    def render(self, path=INSTALLER, arch="arm64"):
         result = subprocess.run(
             [CHEZMOI, "--config", str(self.config), "--source", str(self.source),
              "--destination", str(self.home), "--cache", str(self.root / "cache"),
-             "--persistent-state", str(self.root / "state"), "execute-template"],
+             "--persistent-state", str(self.root / "state"),
+             "--override-data", json.dumps({"chezmoi": {"arch": arch}}), "execute-template"],
             input=(ROOT / path).read_text(), env=self.env,
             capture_output=True, text=True, timeout=15,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout
 
-    def install(self):
-        script = self.render().replace("/opt/homebrew/bin/brew", str(self.bin / "brew"))
+    def install(self, arch="arm64"):
+        script = self.render(arch=arch).replace("/opt/homebrew/bin/brew", str(self.bin / "brew"))
+        script = script.replace("/opt/local/bin/port", str(self.bin / "port"))
         syntax = subprocess.run(["/bin/bash", "-n"], input=script, text=True,
                                 capture_output=True, timeout=15)
         self.assertEqual(syntax.returncode, 0, syntax.stderr)
@@ -127,6 +131,91 @@ if [ "$file" = "$TEST_FAIL_BREWFILE" ]; then exit 9; fi
         self.assertNotEqual(created, self.render())
         installer.unlink()
         self.assertEqual(absent, self.render())
+
+    def macports_stubs(self):
+        sudo = self.bin / "sudo"
+        sudo.write_text('''#!/bin/sh
+[ "$1" = -n ] || exit 7
+shift
+exec "$@"
+''')
+        sudo.chmod(0o700)
+        port = self.bin / "port"
+        port.write_text('''#!/bin/sh
+printf 'port %s\n' "$*" >> "$TEST_CALLS"
+if [ "$*" = "${TEST_FAIL_PORT:-}" ]; then exit 9; fi
+''')
+        port.chmod(0o700)
+
+    def test_intel_uses_macports_even_when_homebrew_is_installed(self):
+        self.macports_stubs()
+        self.local.write_text('brew "local-tool"\n')
+        self.local.with_name("install.local.sh").write_text("exit 8\n")
+        for _ in range(2):
+            self.calls.unlink(missing_ok=True)
+            result = self.install(arch="amd64")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.calls.read_text().splitlines(), [
+                "port -N selfupdate", "port -N install fish chezmoi zoxide",
+                "port -N select --set awscli py314-awscli2",
+            ])
+
+    def test_missing_macports_does_not_fall_back_to_homebrew(self):
+        result = self.install(arch="amd64")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("MacPorts not found", result.stderr)
+        self.assertIn("https://www.macports.org/install.php", result.stderr)
+        self.assertFalse(self.calls.exists())
+
+    def test_macports_failures_stop_installation(self):
+        self.macports_stubs()
+        for failing in ("-N selfupdate", "-N install fish chezmoi zoxide",
+                        "-N select --set awscli py314-awscli2"):
+            with self.subTest(failing=failing):
+                self.calls.unlink(missing_ok=True)
+                self.env["TEST_FAIL_PORT"] = failing
+                result = self.install(arch="amd64")
+                self.assertEqual(result.returncode, 9, result.stderr)
+                self.assertTrue(self.calls.read_text().splitlines()[-1].endswith(failing))
+
+    def test_macports_list_changes_update_installer(self):
+        original = self.render(arch="amd64")
+        self.local.write_text('brew "local-tool"\n')
+        self.assertEqual(original, self.render(arch="amd64"))
+        homebrew = self.render()
+        with (self.source / "Macportsfile").open("a") as ports:
+            ports.write("git\n")
+        self.assertNotEqual(original, self.render(arch="amd64"))
+        self.assertEqual(homebrew, self.render())
+
+    def test_npm_uses_selected_node_and_user_prefix_on_intel(self):
+        (self.bin / "node").write_text("#!/bin/sh\nexit 8\n")
+        (self.bin / "node").chmod(0o700)
+        for arch, prefix in (("arm64", "/opt/homebrew"), ("amd64", "/opt/local")):
+            with self.subTest(arch=arch):
+                native = self.root / "native tools" / "bin"
+                native.mkdir(parents=True, exist_ok=True)
+                (native / "node").write_text("#!/bin/sh\nexit 0\n")
+                (native / "node").chmod(0o700)
+                npm = native / "npm"
+                npm.write_text('''#!/bin/sh
+printf '%s\n' "prefix=${NPM_CONFIG_PREFIX-}" "node=$(command -v node)" "args=$*" > "$TEST_CALLS"
+exit "${TEST_NPM_INSTALL_STATUS:-0}"
+''')
+                npm.chmod(0o700)
+                script = self.render("run_onchange_after_30-install-npm-globals.sh.tmpl", arch)
+                script = script.replace(prefix, str(native.parent))
+                for status in (0, 9):
+                    self.env["TEST_NPM_INSTALL_STATUS"] = str(status)
+                    result = subprocess.run(["/bin/bash"], input=script, env=self.env,
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    calls = self.calls.read_text()
+                    expected = str(self.home / ".local") if arch == "amd64" else ""
+                    self.assertIn(f"prefix={expected}\n", calls)
+                    self.assertIn(f"node={native / 'node'}\n", calls)
+                    self.assertIn("install -g --allow-git=root ntl recursive-blame github:ruyadorno/git-iadd", calls)
+                    self.assertEqual(" pnpm" in calls, arch == "amd64")
 
     def test_optional_instructions_follow_installed_tools(self):
         for tools in ((), ("rtk",), ("icm",), ("rtk", "icm")):

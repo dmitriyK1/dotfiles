@@ -51,7 +51,11 @@
 
 - Use ImageMagick (`magick`) for command-line image conversion, resizing, and
   inspection, and Pillow (`from PIL import Image`) for Python image processing.
+{{- if eq (includeTemplate "package-prefix" .) "/opt/local" }}
+  Both are installed through MacPorts; use `/opt/local/bin/python3.14` for Pillow.
+{{- else }}
   Both are installed through Homebrew; use `/opt/homebrew/bin/python3` for Pillow.
+{{- end }}
 - Prefer `rg` for text search and `rg --files` or `fd` for file discovery.
 - Keep searches and output focused. Search dependencies, generated files, and
   hidden files when the task requires them.

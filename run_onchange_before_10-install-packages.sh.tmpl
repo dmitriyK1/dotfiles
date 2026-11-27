@@ -1,12 +1,32 @@
 {{- $localBrewfile := joinPath .chezmoi.homeDir ".config/homebrew/Brewfile.local" -}}
 {{- $localInstaller := joinPath .chezmoi.homeDir ".config/homebrew/install.local.sh" -}}
 #!/bin/bash
-# Install shared and laptop-local tools; re-runs when either list or installer changes.
+# Install packages; re-runs when the selected manager's inputs change.
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+# Macportsfile hash: {{ include "Macportsfile" | sha256sum }}
+{{ else -}}
 # Brewfile hash: {{ include "Brewfile" | sha256sum }}
 # Local Brewfile hash: {{ if stat $localBrewfile }}{{ include $localBrewfile | sha256sum }}{{ else }}absent{{ end }}
 # Local installer hash: {{ if stat $localInstaller }}{{ include $localInstaller | sha256sum }}{{ else }}absent{{ end }}
+{{ end -}}
 set -euo pipefail
 
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+port=/opt/local/bin/port
+if [ ! -x "$port" ]; then
+  echo "MacPorts not found. Install the official package for your macOS version from https://www.macports.org/install.php, then retry." >&2
+  exit 1
+fi
+# Authenticate with sudo -v before applying; never wait for a password in an installer.
+sudo -n "$port" -N selfupdate
+ports=()
+while IFS= read -r port_name || [ -n "$port_name" ]; do
+  case "$port_name" in ''|\#*) continue ;; esac
+  ports+=("$port_name")
+done < "{{ .chezmoi.sourceDir }}/Macportsfile"
+sudo -n "$port" -N install "${ports[@]}"
+sudo -n "$port" -N select --set awscli py314-awscli2
+{{ else -}}
 if [ ! -x /opt/homebrew/bin/brew ]; then
   echo "Homebrew not found. Installing Homebrew..."
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -24,3 +44,4 @@ local_installer="$HOME/.config/homebrew/install.local.sh"
 if [ -f "$local_installer" ]; then
   /bin/bash "$local_installer"
 fi
+{{ end -}}

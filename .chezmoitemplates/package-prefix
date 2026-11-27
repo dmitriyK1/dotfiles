@@ -1,0 +1,7 @@
+{{- if eq .chezmoi.arch "amd64" -}}
+/opt/local
+{{- else if eq .chezmoi.arch "arm64" -}}
+/opt/homebrew
+{{- else -}}
+{{- fail (printf "Unsupported macOS architecture: %s" .chezmoi.arch) -}}
+{{- end -}}

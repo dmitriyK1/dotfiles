@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 
-ZOXIDE = "/opt/homebrew/bin/zoxide"
+ZOXIDE = "{{ includeTemplate "package-prefix" . }}/bin/zoxide"
 NO_MATCH = (b"zoxide: no match found\n", b"zoxide: you are already in the only match\n")
 
 

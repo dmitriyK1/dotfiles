@@ -13,11 +13,11 @@
 	# arrange fixup! and squash! commits automatically during interactive rebase
 	autoSquash = true
 [alias]
-	sync = !/opt/homebrew/bin/legit sync
-	publish = !/opt/homebrew/bin/legit publish
-	unpublish = !/opt/homebrew/bin/legit unpublish
-	undo = !/opt/homebrew/bin/legit undo
-	branches = !/opt/homebrew/bin/legit branches
+	sync = !{{ includeTemplate "package-prefix" . }}/bin/legit sync
+	publish = !{{ includeTemplate "package-prefix" . }}/bin/legit publish
+	unpublish = !{{ includeTemplate "package-prefix" . }}/bin/legit unpublish
+	undo = !{{ includeTemplate "package-prefix" . }}/bin/legit undo
+	branches = !{{ includeTemplate "package-prefix" . }}/bin/legit branches
 	recommit = commit --amend --no-edit
 	# syntax-aware side-by-side diff via difftastic (git dft, git dft HEAD~1)
 	dft = -c diff.external=difft diff --ext-diff
@@ -43,10 +43,10 @@
 	quotepath = false
 [credential "https://github.com"]
 	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = !{{ includeTemplate "package-prefix" . }}/bin/gh auth git-credential
 [credential "https://gist.github.com"]
 	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
+	helper = !{{ includeTemplate "package-prefix" . }}/bin/gh auth git-credential
 [interactive]
 	diffFilter = delta --color-only
 [delta]
