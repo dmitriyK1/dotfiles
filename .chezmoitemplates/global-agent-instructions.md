@@ -8,6 +8,8 @@
   More specific project guidance overrides these defaults.
 - Investigate the root cause and make the smallest robust fix. Keep changes
   focused on the requested task and preserve existing user changes.
+- When working with shared state, check the API's caching and atomicity
+  guarantees. Regression tests should cover stale reads and concurrent writes.
 - When scope changes, including through review feedback, trace all consumers of
   the affected rule or setting and compare how they obtain and interpret it.
   Reassess the existing abstraction and align affected callers on a consistent
