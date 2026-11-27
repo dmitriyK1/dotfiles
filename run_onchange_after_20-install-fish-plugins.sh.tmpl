@@ -5,13 +5,33 @@ set -euo pipefail
 
 export PATH="{{ includeTemplate "package-prefix" . }}/bin:{{ includeTemplate "package-prefix" . }}/sbin:$PATH"
 
-# MacPorts has no Fisher port. Download completely before sourcing so curl failures propagate.
+# MacPorts has no Fisher port. Migrate an unmanaged Fisher without losing it on failure.
 fisher_tmp=""
 {{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
-if ! fish -c 'functions -q fisher'; then
-  fisher_tmp="$(mktemp)"
-  trap 'rm -f "$fisher_tmp"' EXIT
-  curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish -o "$fisher_tmp"
+# shellcheck disable=SC2016 # Expanded by fish, not Bash.
+if ! fish -c 'functions -q fisher; and contains -- jorgebucaran/fisher $_fisher_plugins'; then
+  fisher_dir="$(mktemp -d)"
+  fisher_tmp="$fisher_dir/bootstrap.fish"
+  fisher_file="$HOME/.config/fish/functions/fisher.fish"
+  restore_fisher() {
+    if [ -e "$fisher_dir/original.fish" ] || [ -L "$fisher_dir/original.fish" ]; then
+      if [ -e "$fisher_file" ] || [ -L "$fisher_file" ]; then
+        echo "Fisher migration incomplete; original preserved at $fisher_dir/original.fish" >&2
+        return 1
+      fi
+      mv "$fisher_dir/original.fish" "$fisher_file" || return
+    fi
+    rm -rf "$fisher_dir"
+  }
+  trap restore_fisher EXIT
+  if fish -c 'functions -q fisher'; then
+    fish -c 'functions fisher' > "$fisher_tmp"
+  else
+    curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish -o "$fisher_tmp"
+  fi
+  if [ -e "$fisher_file" ] || [ -L "$fisher_file" ]; then
+    mv "$fisher_file" "$fisher_dir/original.fish"
+  fi
 fi
 {{ end -}}
 # Install the plugins listed in ~/.config/fish/fish_plugins.
@@ -22,6 +42,18 @@ fish -c '
   end
   fisher update
 ' "$fisher_tmp"
+
+{{ if eq (includeTemplate "package-prefix" .) "/opt/local" -}}
+# Fisher can return success after refusing conflicting files; verify ownership separately.
+# shellcheck disable=SC2016 # Expanded by fish, not Bash.
+fish -c 'functions -q fisher; and contains -- jorgebucaran/fisher $_fisher_plugins; or begin
+  echo "Fisher was not installed; leaving the old theme loader in place." >&2
+  exit 1
+end'
+if [ -n "$fisher_tmp" ]; then
+  rm -f "$fisher_dir/original.fish"
+fi
+{{ end -}}
 
 # Tide's fish_prompt exits non-interactive fish when Fisher sources it. Configure
 # it in a separate process, clearing global overrides in that process so the
