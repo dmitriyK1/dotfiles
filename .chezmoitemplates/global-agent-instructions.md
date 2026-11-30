@@ -42,6 +42,9 @@
 
 - Follow the project's typing and coding conventions. Keep functions focused
   and introduce abstractions when they simplify the requested change.
+- Before extending a shared helper or adding mutable context or response metadata,
+  check what callers already know. Keep facts at their authoritative source;
+  avoid passing or storing values that callers can reliably derive.
 - Preserve useful documentation, comments, and tests; update them when behavior
   changes. Do not remove or weaken tests merely to hide failures.
 - Keep real credentials out of output and tracked files. Use placeholders in
@@ -76,15 +79,24 @@
 
 - Run the project checks relevant to the change using the repository's
   established commands. Scale verification to the scope and risk of the change.
+- For changes to shared entry points or conditional behavior, verify intended
+  paths and neighboring paths that must remain unaffected, including the boundary
+  conditions that limit where the change applies.
 - Fix regressions caused by the change. Report pre-existing failures and
   environment limitations separately rather than expanding scope silently.
 - Use ShellCheck when modifying shell scripts it supports.
 - Inspect the final diff for unintended changes.
 - Report what was verified, any failures, and checks that could not run.
+  Distinguish self-review from independent review and state its scope. Keep
+  readiness claims within the evidence; passing checks alone do not establish
+  design quality or compliance with repository rules.
 
 ## Git
 
 - Commit and push when requested or authorized by the established workflow.
   When committing, keep commits focused and descriptions clear.
+  After combining work or applying review fixes, inspect the final diff and each
+  commit against the current base. Keep independent changes in separate commits;
+  fold fixes into the relevant change only when history edits are authorized.
 - Do not discard user changes or rewrite shared history without explicit
   authorization.
