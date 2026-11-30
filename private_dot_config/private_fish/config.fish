@@ -5,6 +5,8 @@ set -g tide_right_prompt_items status cmd_duration context jobs node python time
 set -g tide_jobs_number_threshold 1
 set -g tide_time_format '%a %d-%m-%Y [%H:%M]'
 set -gx VIRTUAL_ENV_DISABLE_PROMPT true
+# Keep uv environments independent of Homebrew Python cleanup.
+set -gx UV_MANAGED_PYTHON true
 # set -g fish_hybrid_key_bindings
 
 source ~/.config/fish/.fish_variables
