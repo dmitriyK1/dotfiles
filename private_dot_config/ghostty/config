@@ -2,6 +2,7 @@
 # Download stable updates automatically; Ghostty prompts before installation.
 auto-update = download
 auto-update-channel = stable
+macos-option-as-alt = true
 
 # Nerd Font icons (eza, Tide) come from FiraCode Nerd Font
 font-family = "FiraCode Nerd Font"

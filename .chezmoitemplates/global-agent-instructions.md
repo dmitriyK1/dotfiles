@@ -19,6 +19,14 @@
   without asking for confirmation on routine, reversible intermediate steps.
   Ask when a missing decision materially affects scope or the next action
   requires authorization.
+- Track pending requests and completed steps across interruptions. Resume
+  authorized work after side questions or automated alerts unless the user
+  changes the task's scope or priority. Mark deferred work and steps awaiting
+  approval explicitly.
+- When an awaited check, job, or deployment fails, diagnose it and resolve what
+  is actionable: retry flaky or infrastructure failures and fix failures caused
+  by the change. Stop to report only when the fix needs a decision or
+  authorization.
 - Before asking the user a question, or drafting one for someone else, try to
   answer it yourself from the code and its history, linked tickets, merge
   requests and design docs, related repositories such as consumers and
@@ -45,10 +53,15 @@
 - Before extending a shared helper or adding mutable context or response metadata,
   check what callers already know. Keep facts at their authoritative source;
   avoid passing or storing values that callers can reliably derive.
+- When extending an enum or output model, check each input parser's accepted
+  values. Keep internally derived values out of untrusted input unless the
+  contract explicitly permits them, and cover that boundary with a test.
 - Preserve useful documentation, comments, and tests; update them when behavior
   changes. Do not remove or weaken tests merely to hide failures.
-- Keep real credentials out of output and tracked files. Use placeholders in
-  examples and handle sensitive configuration only as needed for the task.
+- Keep real credentials out of output, tracked files, and command lines; shell
+  history may record agent commands. Pass secrets through private files or
+  prompts that read them. Use placeholders in examples and handle sensitive
+  configuration only as needed for the task.
 
 ## Tools and execution
 
@@ -86,6 +99,9 @@
 - For changes to shared entry points or conditional behavior, verify intended
   paths and neighboring paths that must remain unaffected, including the boundary
   conditions that limit where the change applies.
+- Confirm an operation's effect in the underlying state, such as files,
+  records, or remote listings, not only in its success response; a request can
+  report success and change nothing.
 - Fix regressions caused by the change. Report pre-existing failures and
   environment limitations separately rather than expanding scope silently.
 - Use ShellCheck when modifying shell scripts it supports.
@@ -102,5 +118,18 @@
   After combining work or applying review fixes, inspect the final diff and each
   commit against the current base. Keep independent changes in separate commits;
   fold fixes into the relevant change only when history edits are authorized.
+- Before an authorized history rewrite, save a backup ref and the expected
+  remote head. For changes to history alone, verify identical final Git trees.
+  Publish with `--force-with-lease=<ref>:<expected-sha>`, update PR commit
+  references, and verify the remote result.
+- After rebasing onto a base that changed the same code, check the incoming
+  code against the rule your change enforces; new instances of the defect may
+  have arrived with it.
+- With multiple worktrees, identify the checkout containing the current result
+  and account for this task's remaining changes elsewhere. Before authorized
+  cleanup, preserve unique drafts, tests and notes in a recoverable archive.
+- When opening a pull request for the user, propose the two best-suited
+  reviewers with a one-line reason each, based on code owners, recent authors
+  of the touched code, and reviewers of related changes.
 - Do not discard user changes or rewrite shared history without explicit
   authorization.
