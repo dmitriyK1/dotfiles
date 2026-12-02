@@ -23,8 +23,6 @@
   is actionable: retry flaky or infrastructure failures and fix failures caused
   by the change. Stop to report only when the fix needs a decision or
   authorization.
-- A message of only repeated Cyrillic "и" ("иииии?") means "and? any updates?":
-  reply with a fresh status of the work in progress.
 - Before asking the user a question, or drafting one for someone else, try to
   answer it yourself from the code and its history, linked tickets, merge
   requests and design docs, related repositories such as consumers and
