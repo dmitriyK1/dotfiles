@@ -19,6 +19,12 @@
   without asking for confirmation on routine, reversible intermediate steps.
   Ask when a missing decision materially affects scope or the next action
   requires authorization.
+- When an awaited check, job, or deployment fails, diagnose it and resolve what
+  is actionable: retry flaky or infrastructure failures and fix failures caused
+  by the change. Stop to report only when the fix needs a decision or
+  authorization.
+- A message of only repeated Cyrillic "и" ("иииии?") means "and? any updates?":
+  reply with a fresh status of the work in progress.
 - Before asking the user a question, or drafting one for someone else, try to
   answer it yourself from the code and its history, linked tickets, merge
   requests and design docs, related repositories such as consumers and
@@ -47,8 +53,10 @@
   avoid passing or storing values that callers can reliably derive.
 - Preserve useful documentation, comments, and tests; update them when behavior
   changes. Do not remove or weaken tests merely to hide failures.
-- Keep real credentials out of output and tracked files. Use placeholders in
-  examples and handle sensitive configuration only as needed for the task.
+- Keep real credentials out of output, tracked files, and command lines; shell
+  history may record agent commands. Pass secrets through private files or
+  prompts that read them. Use placeholders in examples and handle sensitive
+  configuration only as needed for the task.
 
 ## Tools and execution
 
@@ -82,6 +90,9 @@
 - For changes to shared entry points or conditional behavior, verify intended
   paths and neighboring paths that must remain unaffected, including the boundary
   conditions that limit where the change applies.
+- Confirm an operation's effect in the underlying state, such as files,
+  records, or remote listings, not only in its success response; a request can
+  report success and change nothing.
 - Fix regressions caused by the change. Report pre-existing failures and
   environment limitations separately rather than expanding scope silently.
 - Use ShellCheck when modifying shell scripts it supports.
@@ -98,5 +109,11 @@
   After combining work or applying review fixes, inspect the final diff and each
   commit against the current base. Keep independent changes in separate commits;
   fold fixes into the relevant change only when history edits are authorized.
+- After rebasing onto a base that changed the same code, check the incoming
+  code against the rule your change enforces; new instances of the defect may
+  have arrived with it.
+- When opening a pull request for the user, propose the two best-suited
+  reviewers with a one-line reason each, based on code owners, recent authors
+  of the touched code, and reviewers of related changes.
 - Do not discard user changes or rewrite shared history without explicit
   authorization.
