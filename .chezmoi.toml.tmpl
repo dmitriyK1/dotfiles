@@ -1,7 +1,11 @@
 {{- /* chezmoi's own config, rendered into ~/.config/chezmoi/chezmoi.toml by `chezmoi init`. */ -}}
 {{- /* After editing this template, re-run `chezmoi init` to regenerate the config. */ -}}
+# apply, update and add print a diff of each file they change; --verbose=false silences it.
+verbose = true
 {{- if lookPath "delta" }}
+
 [diff]
-    command = "delta"
-    args = ["--paging=never"]
+    # As a pager, delta gets chezmoi's own diff, whose headers name the target, not temp paths.
+    pager = "delta"
+    pagerArgs = ["--paging=never"]
 {{- end }}
