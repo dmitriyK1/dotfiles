@@ -118,6 +118,11 @@ if status --is-interactive
     # fzf before atuin so atuin's ctrl-r binding wins over fzf-history-widget
     set -l init (__cached_init fzf --fish); and source $init
     set -l init (__cached_init atuin init fish); and source $init
+    # Keep Ctrl-T for files even when Atuin's cached init binds it to AI resume.
+    if functions -q fzf-file-widget
+        bind ctrl-t fzf-file-widget
+        bind -M insert ctrl-t fzf-file-widget
+    end
     # zoxide provides `j` and `ji`; ~/.local/bin/zoxide adds fuzzy query fallback for
     # both `j` and Superfile's zoxide panel, while retaining native matches first.
     set -l init (__cached_init zoxide init fish --cmd j); and source $init
