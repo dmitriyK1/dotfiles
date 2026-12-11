@@ -486,7 +486,7 @@ if test -f ~/.config/fish/.fish_aliases.local
 end
 """)
         # Exercise production code without starting unrelated integrations.
-        config = (ROOT / "private_dot_config/private_fish/config.fish").read_text()
+        config = (ROOT / "private_dot_config/private_fish/modify_config.fish").read_text()
         self.block = config[
             config.index("    # defining aliases"):
             config.index("    [ -f $HOME/.config/fish/config.local.fish ]")

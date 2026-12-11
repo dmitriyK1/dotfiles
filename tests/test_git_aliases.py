@@ -23,7 +23,7 @@ class GitBaseTests(unittest.TestCase):
         self.repo = home / "repo"
         (self.repo / "sub").mkdir(parents=True)
         self.env = dict(
-            os.environ, HOME=str(home), GIT_CONFIG_GLOBAL=str(ROOT / "dot_gitconfig"),
+            os.environ, HOME=str(home), GIT_CONFIG_GLOBAL=str(ROOT / "modify_dot_gitconfig"),
             GIT_CONFIG_NOSYSTEM="1", GIT_PAGER="cat",
             GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="commit.gpgsign", GIT_CONFIG_VALUE_0="false",
             GIT_AUTHOR_NAME="Test", GIT_AUTHOR_EMAIL="test@example.invalid",

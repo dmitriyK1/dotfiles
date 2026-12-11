@@ -1,3 +1,4 @@
+# chezmoi:modify-template
 # Tide's async workers also load config.fish, so keep prompt settings outside
 # the interactive block. The bootstrap script supplies the Lean preset.
 set -g tide_left_prompt_items pwd git newline character
@@ -141,3 +142,4 @@ end
 
 # activate https://github.com/adambrenecki/virtualfish
 # eval (python3 -m virtualfish)
+# Aikido Endpoint Protection appends certificate trust blocks below and restores them if removed, so keep them from the current file.{{ .chezmoi.stdin | regexFind `(?s)\n+# aikido-.*` | trimSuffix "\n" }}

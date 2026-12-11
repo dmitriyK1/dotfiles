@@ -194,7 +194,7 @@ awk -F '\t' -v ref="$TEST_REF" '$2 == ref {print; exit}' "$TEST_PICKER_INPUT"
 class InitCacheTests(FishTest):
     def setUp(self):
         super().setUp()
-        config = (ROOT / "private_dot_config/private_fish/config.fish").read_text()
+        config = (ROOT / "private_dot_config/private_fish/modify_config.fish").read_text()
         self.helper = config[
             config.index("    function __cached_init"):
             config.index("    # fzf before atuin")
