@@ -61,6 +61,11 @@ function update_step --argument-names label
     return $step_status
 end
 
+# tap --repair would otherwise auto-update Homebrew before repairing, leaving brew update nothing to do.
+function brew_tap_repair
+    HOMEBREW_NO_AUTO_UPDATE=1 brew tap --repair
+end
+
 function update_npm_globals
     # --parseable fields: path:name@wanted:name@current:name@latest:dependent
     set -l outdated (/opt/homebrew/bin/npm outdated -g --parseable | cut -d: -f4)
@@ -94,7 +99,7 @@ begin
     if not set -q _flag_local
         # first, so the later steps run with the freshly updated brew-installed tools
         colorize_text '>>> updating Homebrew'
-        update_step 'brew tap --repair' brew tap --repair
+        update_step 'brew tap --repair' brew_tap_repair
         update_step 'brew update' brew update
         # --greedy-auto-updates also upgrades casks that normally update themselves
         update_step 'brew upgrade' brew upgrade --greedy-auto-updates --yes

@@ -67,6 +67,9 @@ exec /usr/bin/mktemp "$@"
 tool=$1
 shift
 printf '%s\n' "$tool $*" >> "$TEST_CALLS"
+if [ "$tool" = brew ]; then
+    printf '%s auto-update=%s\n' "$*" "${HOMEBREW_NO_AUTO_UPDATE:+off}" >> "$TEST_CALLS.brew"
+fi
 if [ "$tool $*" = "$TEST_FAIL_COMMAND" ]; then exit 9; fi
 if [ "$tool" = npm ] && [ "$1" = outdated ]; then
     printf '%s' "$TEST_NPM_OUTPUT"
@@ -329,6 +332,14 @@ exit 0
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(f"{label}: FAILED (exit 9)", result.stdout)
                 self.assertIn("softwareupdate --all --install --force", self.calls.read_text())
+
+    def test_only_brew_update_refreshes_homebrew(self):
+        result = self.run_update()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        brew_calls = Path(f"{self.calls}.brew").read_text().splitlines()
+        self.assertEqual(brew_calls[:2], ["tap --repair auto-update=off", "update auto-update="])
+        self.assertIn("upgrade --greedy-auto-updates --yes auto-update=", brew_calls)
+        self.assertIn("brew tap --repair: OK", result.stdout)
 
     def test_local_only_skips_shared_updates(self):
         local_update = self.home / ".config/fish/update.local.fish"
