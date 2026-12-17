@@ -154,6 +154,9 @@ exit 0
             'printf "[plugin] checkout | Updating files: 50%% (1/2)\\n"\n'
             'echo "[plugin] checkout | Updating files: 100% (2/2), done."\n'
             'echo "warning: Receiving objects: 50% (1/2)"\n'
+            'echo "Downloading macOS Test 1.0"\n'
+            'printf "Downloading: 0.10%%\\rDownloading: 98.56%%\\rDownloading: 100.00%%Attempting to quit apps\\n"\n'
+            'echo "Downloaded: macOS Test 1.0"\n'
             'echo "[p.nvim]    fetch | Running task fetch"\n'
             'echo "[p.nvim]    fetch | Finished task fetch in 586ms"\n'
             'echo "[p.nvim] checkout | Previous HEAD position was 000000 keep previous"\n'
@@ -180,7 +183,8 @@ exit 0
                         "Counting objects:", "Compressing objects:", "Resolving deltas:",
                         "Updating files: 50%", "\nReceiving objects: 50%",
                         "Running task", "Finished task", "unchanged checkout",
-                        "repeated checkout", "plugin_file.fish"]:
+                        "repeated checkout", "plugin_file.fish", "Downloading: 0.10%",
+                        "Downloading: 98.56%"]:
             self.assertNotIn(removed, cleaned)
         for kept in ["keep stdout", "keep section", "keep warning", "done", ">>> update summary",
                      "[p.nvim] checkout | Previous HEAD position was 000000 keep previous",
@@ -188,7 +192,8 @@ exit 0
                      "Installing owner/plugin", "    /keep/path with words",
                      "Receiving objects: 100% (2/2), done.",
                      "[plugin] checkout | Updating files: 100% (2/2), done.",
-                     "warning: Receiving objects: 50% (1/2)"]:
+                     "warning: Receiving objects: 50% (1/2)", "Downloading macOS Test 1.0",
+                     "Downloading: 100.00%Attempting to quit apps", "Downloaded: macOS Test 1.0"]:
             self.assertIn(kept, cleaned)
 
     def test_readable_log_failure_preserves_raw_log_and_reports_failure(self):

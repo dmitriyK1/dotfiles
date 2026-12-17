@@ -179,13 +179,14 @@ if test $log_status -ne 0
     echo "Writing full update log failed (exit $log_status): $run_log" >&2
     set -g __update_failed 1
 end
-# Remove terminal controls, intermediate fish/Git progress, lazy.nvim task bookkeeping,
+# Remove terminal controls, intermediate fish/Git/softwareupdate progress, lazy.nvim task bookkeeping,
 # fisher's per-file install list and lazy.nvim checkouts that did not move from the readable copy.
 /usr/bin/perl -ne '
     s/\e\[[0-?]*[ -\/]*[@-~]//g;
     s/\e\][^\a\e]*(?:\a|\e\x5c)//g;
     s/\r/\n/g;
     s/^[ \t]*\d+[ \t]*\/[ \t]*\d+[ \t]*:[^\n]*(?:\n|$)//mg;
+    s/^Downloading:[ \t]*[\d.]+%[ \t]*(?:\n|$)//mg;
     s/^(?:\[[^\]\n]+\][ \t]+(?:fetch|checkout)[ \t]+\|[ \t]*)?(?:remote:[ \t]*)?(?:Counting objects|Compressing objects|Receiving objects|Resolving deltas|Updating files):[ \t]*\d+%[ \t]*\(\d+\/\d+\)[ \t]*(?:\n|$)//mg;
     s/^\[[^\]\n]+\][ \t]+[\w.]+[ \t]+\|[ \t]*(?:Running task [\w.]+|Finished task [\w.]+ in [\d.]+m?s)[ \t]*(?:\n|$)//mg;
     s/^[ \t]+\/\S+[ \t]*(?:\n|$)//mg;
