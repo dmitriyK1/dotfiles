@@ -51,6 +51,7 @@ class UpdateTests(FishTest):
         self.env.update(
             TEST_CALLS=str(self.calls), TEST_FAIL_COMMAND="",
             TEST_NPM_STATUS="0", TEST_NPM_OUTPUT="", TEST_CUT_STATUS="0",
+            TEST_SOFTWAREUPDATE_LIST="",
             TMPDIR=str(self.home),
         )
         # Some macOS versions ignore TMPDIR with -t; keep step logs inside the test home.
@@ -74,6 +75,10 @@ if [ "$tool $*" = "$TEST_FAIL_COMMAND" ]; then exit 9; fi
 if [ "$tool" = npm ] && [ "$1" = outdated ]; then
     printf '%s' "$TEST_NPM_OUTPUT"
     exit "$TEST_NPM_STATUS"
+fi
+if [ "$tool" = softwareupdate ] && [ "$1" = --list ]; then
+    printf '%s' "$TEST_SOFTWAREUPDATE_LIST"
+    exit 0
 fi
 if [ "$tool" = cut ]; then
     if [ "$TEST_CUT_STATUS" != 0 ]; then exit "$TEST_CUT_STATUS"; fi
@@ -340,6 +345,37 @@ exit 0
         self.assertEqual(brew_calls[:2], ["tap --repair auto-update=off", "update auto-update="])
         self.assertIn("upgrade --greedy-auto-updates --yes auto-update=", brew_calls)
         self.assertIn("brew tap --repair: OK", result.stdout)
+
+    def test_apple_updates_waiting_for_restart_are_reported(self):
+        listing = (
+            "Software Update Tool\n\nFinding available software\n"
+            "Software Update found the following new or updated software:\n"
+            "* Label: macOS Test 1.0-1A1\n"
+            "\tTitle: macOS Test 1.0, Version: 1.0, Size: 1KiB, Recommended: YES, Action: restart, \n"
+            "* Label: Tool Update-2.0\n"
+            "\tTitle: Tool Update, Version: 2.0, Size: 1KiB, Recommended: YES, \n"
+        )
+        for listed, failed_command, expected, unexpected in [
+            (listing, "", "Apple updates: RESTART NEEDED to install macOS Test 1.0 (", "Tool Update"),
+            ("Software Update Tool\n\nFinding available software\nNo new software available.\n",
+             "", None, "RESTART NEEDED"),
+            (listing, "softwareupdate --list", "Apple updates: restart check failed (exit 9)", "RESTART NEEDED"),
+        ]:
+            with self.subTest(expected=expected, failed_command=failed_command):
+                self.env["TEST_SOFTWAREUPDATE_LIST"] = listed
+                self.env["TEST_FAIL_COMMAND"] = failed_command
+                result = self.run_update()
+                self.assertEqual(result.returncode, 0, result.stderr)
+                summary = result.stdout.split(">>> update summary", 1)[1]
+                self.assertIn("Apple updates: OK", summary)
+                if expected:
+                    self.assertIn(expected, summary)
+                self.assertNotIn(unexpected, summary)
+        self.calls.unlink()
+        self.env["TEST_FAIL_COMMAND"] = "softwareupdate --all --install --force"
+        result = self.run_update()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertNotIn("softwareupdate --list", self.calls.read_text())
 
     def test_local_only_skips_shared_updates(self):
         local_update = self.home / ".config/fish/update.local.fish"

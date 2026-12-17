@@ -90,6 +90,21 @@ function update_npm_globals
     echo "all global npm packages are up to date"
 end
 
+# softwareupdate --install without --restart only downloads updates that need a restart,
+# so an OK step alone doesn't mean they were installed.
+function note_pending_apple_restart
+    set -l listing (/usr/sbin/softwareupdate --list 2>&1)
+    set -l list_status $status
+    if test $list_status -ne 0
+        printf '%s\n' $listing >&2
+        set -ga __update_results "Apple updates: restart check failed (exit $list_status)"
+        return
+    end
+    set -l pending (string match -rg '^\s*Title: (.+?), Version: .*Action: restart' -- $listing)
+    test (count $pending) -eq 0
+    or set -ga __update_results "Apple updates: RESTART NEEDED to install "(string join ', ' -- $pending)" (System Settings > General > Software Update)"
+end
+
 begin
     echo "Full update log: $run_log"
     echo "Readable update log: $clean_log"
@@ -152,6 +167,7 @@ begin
         else
             colorize_text '>>> checking Apple updates'
             update_step 'Apple updates' /usr/sbin/softwareupdate --all --install --force
+            and note_pending_apple_restart
         end
     end
 
